@@ -17,6 +17,7 @@ class Settings:
     environment: str = os.getenv("APP_ENV", "development")
     database_path: str = os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "job_assistant.db"))
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    app_api_key: str | None = os.getenv("APP_API_KEY")
     llm_provider: str = os.getenv("LLM_PROVIDER", "heuristic")
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
@@ -25,4 +26,3 @@ class Settings:
 
 
 settings = Settings()
-

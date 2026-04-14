@@ -130,3 +130,12 @@ def fetch_applications_for_user(user_id: int) -> list[dict[str, Any]]:
             (user_id,),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def check_database_health() -> bool:
+    try:
+        with get_connection() as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
+    except sqlite3.Error:
+        return False

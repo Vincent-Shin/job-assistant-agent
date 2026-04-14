@@ -6,6 +6,7 @@ import httpx
 
 from ..config import settings
 from ..schemas import GenerateAnswerResponse, UserProfileCreate
+from .prompts import build_tailored_answer_prompt
 from .scraper import scrape_job_description
 
 
@@ -54,12 +55,8 @@ def generate_tailored_answer(question: str, user_profile: UserProfileCreate, job
     assert job_description_text is not None
     logger.info("generating_answer source=%s", source)
     if settings.llm_provider == "openai" and settings.openai_api_key:
-        prompt = (
-            "Write a concise, personalized answer for a job application. "
-            f"Question: {question}\nUser profile: {user_profile.model_dump_json()}\nJob description: {job_description_text}"
-        )
+        prompt = build_tailored_answer_prompt(question, user_profile.model_dump_json(), job_description_text)
         answer = _call_openai_compatible(prompt)
     else:
         answer = _heuristic_answer(question, user_profile, job_description_text)
     return GenerateAnswerResponse(answer=answer, job_description_source=source, scraped_url=scraped_url)
-

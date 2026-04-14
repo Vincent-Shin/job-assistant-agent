@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from app.services.resume_parser import parse_resume_text
+from app.services.scraper import clean_text
 
 
 def get_client() -> TestClient:
@@ -15,7 +19,7 @@ def test_health_check():
     with get_client() as client:
         response = client.get("/status")
         assert response.status_code == 200
-        assert response.json()["status"] == "ok"
+        assert response.json()["status"] in {"ok", "degraded"}
 
 
 def test_user_create_and_fetch():
@@ -104,3 +108,32 @@ def test_generate_answer_with_text():
         response = client.post("/api/generate/answer", json=payload)
         assert response.status_code == 200
         assert "Python" in response.json()["answer"]
+
+
+def test_resume_parser_extracts_structure():
+    parsed = parse_resume_text(
+        "Vincent Test\nBuilt backend APIs with Python and FastAPI.\nBSc Software Engineering\nWorked with SQL and Docker."
+    )
+    assert "python" in parsed["skills"]
+    assert parsed["education"]
+
+
+def test_scraper_clean_text_removes_noise():
+    html = "<html><body><nav>menu</nav><main><h1>Backend Engineer</h1><p>Need Python and SQL</p></main><footer>footer</footer></body></html>"
+    text = clean_text(html)
+    assert "menu" not in text.lower()
+    assert "footer" not in text.lower()
+    assert "backend engineer" in text.lower()
+
+
+def test_api_key_protection_when_enabled():
+    with patch("app.main.settings.app_api_key", "secret-key"):
+        with get_client() as client:
+            denied = client.post("/api/users", json={"name": "A", "email": "a@b.c", "work_history": [], "education": [], "skills": []})
+            assert denied.status_code == 401
+            allowed = client.post(
+                "/api/users",
+                headers={"x-api-key": "secret-key"},
+                json={"name": "A", "email": "a@b.c", "work_history": [], "education": [], "skills": []},
+            )
+            assert allowed.status_code == 201

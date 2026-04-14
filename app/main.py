@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from . import db
 from .config import settings
@@ -38,24 +40,42 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 
+def _is_public_path(path: str) -> bool:
+    return path in {"/status", "/docs", "/openapi.json", "/redoc"}
+
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    if settings.app_api_key and not _is_public_path(request.url.path):
+        provided = request.headers.get("x-api-key")
+        if provided != settings.app_api_key:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    request_id = str(uuid.uuid4())
     start = time.perf_counter()
     response = await call_next(request)
     duration_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
-        "request method=%s path=%s status=%s duration_ms=%s",
-        request.method,
-        request.url.path,
-        response.status_code,
-        duration_ms,
+        "request_completed",
+        extra={
+            "request_id": request_id,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": duration_ms,
+        },
     )
+    response.headers["x-request-id"] = request_id
     return response
 
 
 @app.get("/status")
-def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+def health_check() -> dict[str, str | bool]:
+    db_ok = db.check_database_health()
+    return {"status": "ok" if db_ok else "degraded", "database": db_ok, "llm_provider": settings.llm_provider}
 
 
 @app.post("/api/users", response_model=UserProfile, status_code=201)

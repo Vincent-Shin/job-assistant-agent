@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+
+COMMON_SKILLS = {
+    "python",
+    "sql",
+    "fastapi",
+    "flask",
+    "django",
+    "javascript",
+    "typescript",
+    "react",
+    "next.js",
+    "docker",
+    "aws",
+    "azure",
+    "git",
+    "machine learning",
+    "deep learning",
+    "nlp",
+    "llm",
+    "rag",
+    "langchain",
+    "pandas",
+    "numpy",
+    "postgresql",
+    "mongodb",
+    "api",
+    "rest",
+    "scrapy",
+    "beautiful soup",
+}

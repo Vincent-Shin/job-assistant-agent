@@ -8,40 +8,13 @@ import httpx
 
 from ..config import settings
 from ..schemas import ResumeAnalyzeResponse
+from .prompts import build_resume_analysis_prompt
+from .resume_parser import parse_resume_text
+from .skills import COMMON_SKILLS
 from .scraper import scrape_job_description
 
 
 logger = logging.getLogger(__name__)
-
-COMMON_SKILLS = {
-    "python",
-    "sql",
-    "fastapi",
-    "flask",
-    "django",
-    "javascript",
-    "typescript",
-    "react",
-    "next.js",
-    "docker",
-    "aws",
-    "azure",
-    "git",
-    "machine learning",
-    "deep learning",
-    "nlp",
-    "llm",
-    "rag",
-    "langchain",
-    "pandas",
-    "numpy",
-    "postgresql",
-    "mongodb",
-    "api",
-    "rest",
-    "scrapy",
-    "beautiful soup",
-}
 
 
 def _extract_skills(text: str) -> set[str]:
@@ -109,14 +82,10 @@ def analyze_resume_and_jd(resume_text: str, job_description_text: str | None = N
         source = "scraped_url"
         scraped_url = job_url
     assert job_description_text is not None
+    parsed_resume = parse_resume_text(resume_text)
     logger.info("analyzing_resume source=%s", source)
     if settings.llm_provider == "openai" and settings.openai_api_key:
-        prompt = (
-            "Analyze the resume against the job description. "
-            "Return JSON with keys: score (0-100 integer), matched_skills (array), "
-            "missing_skills (array), suggestions (array). "
-            f"Resume:\n{resume_text}\n\nJob description:\n{job_description_text}"
-        )
+        prompt = build_resume_analysis_prompt(resume_text, parsed_resume, job_description_text)
         model_output = _call_openai_compatible(prompt)
         return ResumeAnalyzeResponse(
             score=model_output["score"],
@@ -127,4 +96,3 @@ def analyze_resume_and_jd(resume_text: str, job_description_text: str | None = N
             scraped_url=scraped_url,
         )
     return _heuristic_analysis(resume_text, job_description_text, source, scraped_url)
-
