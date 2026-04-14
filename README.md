@@ -79,3 +79,8 @@ The backend is designed to be deployed to any container platform such as Render,
 - [Agent Workflows](docs/agent-workflows.md)
 - [Data Contracts](docs/data-contracts.md)
 
+## Scraper Validation Notes
+- `LinkedIn`: validated live
+- `Greenhouse`: validated live
+- `Lever`: validated live
+- `Indeed`: often returns a security check to automated clients, so the intended fallback is to paste the JD text manually

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app import db
 from app.main import app
 from app.services.resume_parser import parse_resume_text
-from app.services.scraper import clean_text
+from app.services.scraper import clean_text, extract_job_description_from_html, scrape_job_description
 
 
 def get_client() -> TestClient:
@@ -124,6 +124,76 @@ def test_scraper_clean_text_removes_noise():
     assert "menu" not in text.lower()
     assert "footer" not in text.lower()
     assert "backend engineer" in text.lower()
+
+
+def test_linkedin_extractor_prefers_job_description_section():
+    html = """
+    <html><body>
+    <div class="show-more-less-html__markup">
+      <p>We are hiring a backend engineer with Python, FastAPI, SQL, Docker, and AWS experience.</p>
+      <p>You will build APIs and work across production systems.</p>
+    </div>
+    </body></html>
+    """
+    text = extract_job_description_from_html("https://www.linkedin.com/jobs/view/123", html)
+    assert "fastapi" in text.lower()
+    assert "production systems" in text.lower()
+
+
+def test_greenhouse_extractor_reads_main_content():
+    html = """
+    <html><body>
+      <main>
+        <h1>Software Engineer - AI Integrations</h1>
+        <p>We need a Python developer with Django, REST APIs, LLMs, and PostgreSQL experience.</p>
+        <p>The role includes backend engineering and AI workflow integrations.</p>
+      </main>
+    </body></html>
+    """
+    text = extract_job_description_from_html("https://job-boards.greenhouse.io/example/jobs/1", html)
+    assert "python developer" in text.lower()
+    assert "ai workflow integrations" in text.lower()
+
+
+def test_lever_extractor_reads_posting_page():
+    html = """
+    <html><body>
+      <div class="posting-page">
+        <h1>Full-Stack Engineer</h1>
+        <p>Build client-side and server-side web applications with Python, APIs, and cloud services.</p>
+        <p>You will work with product teams and production systems.</p>
+      </div>
+    </body></html>
+    """
+    text = extract_job_description_from_html("https://jobs.lever.co/company/job-id", html)
+    assert "server-side web applications" in text.lower()
+    assert "production systems" in text.lower()
+
+
+def test_indeed_security_check_returns_manual_fallback_guidance():
+    class DummyResponse:
+        status_code = 403
+        text = "Security Check"
+
+        def raise_for_status(self):
+            return None
+
+    class DummyClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def get(self, *args, **kwargs):
+            return DummyResponse()
+
+    with patch("app.services.scraper.httpx.Client", return_value=DummyClient()):
+        try:
+            scrape_job_description("https://www.indeed.com/viewjob?jk=abc")
+            assert False, "Expected scrape_job_description to raise"
+        except ValueError as exc:
+            assert "Indeed blocked automated access" in str(exc)
 
 
 def test_api_key_protection_when_enabled():
