@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+instance/
+logs/
+*.txt
+*.md
+!Job Assistant Agent(s)- Weeks 1-3 Project_ AI Engineering.pdf
+!requirements.txt
