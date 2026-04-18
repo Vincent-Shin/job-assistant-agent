@@ -5,7 +5,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from . import db
@@ -25,6 +25,7 @@ from .schemas import (
 )
 from .services.analyzer import analyze_resume_and_jd
 from .services.answer_generator import generate_tailored_answer
+from .services.resume_file_parser import extract_resume_text
 
 
 configure_logging()
@@ -129,6 +130,25 @@ def analyze_resume(payload: ResumeAnalyzeRequest) -> ResumeAnalyzeResponse:
         )
     except Exception as exc:
         logger.exception("resume_analysis_failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/resume/analyze/file", response_model=ResumeAnalyzeResponse)
+async def analyze_resume_file(
+    resume_file: UploadFile = File(...),
+    job_description_text: str | None = Form(default=None),
+    job_url: str | None = Form(default=None),
+) -> ResumeAnalyzeResponse:
+    try:
+        content = await resume_file.read()
+        resume_text = extract_resume_text(resume_file.filename or "", content)
+        return analyze_resume_and_jd(
+            resume_text=resume_text,
+            job_description_text=job_description_text,
+            job_url=job_url,
+        )
+    except Exception as exc:
+        logger.exception("resume_file_analysis_failed")
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

@@ -5,14 +5,20 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app import db
+from app.config import settings
 from app.main import app
+from app.services import analyzer
+from app.services.resume_file_parser import extract_resume_text
 from app.services.resume_parser import parse_resume_text
 from app.services.scraper import clean_text, extract_job_description_from_html, scrape_job_description
 
 
 def get_client() -> TestClient:
     db.init_db()
-    return TestClient(app)
+    client = TestClient(app)
+    if settings.app_api_key:
+        client.headers.update({"x-api-key": settings.app_api_key})
+    return client
 
 
 def test_health_check():
@@ -42,18 +48,74 @@ def test_user_create_and_fetch():
         assert fetch_response.json()["email"] == payload["email"]
 
 
+def test_user_fetch_not_found():
+    with get_client() as client:
+        response = client.get("/api/users/999999")
+        assert response.status_code == 404
+
+
 def test_resume_analysis_with_text():
     payload = {
         "resume_text": "Python FastAPI SQL Docker machine learning REST APIs.",
         "job_description_text": "Looking for a Python backend engineer with FastAPI, SQL, Docker, APIs, and AWS experience.",
     }
+    with patch("app.services.analyzer.settings.llm_provider", "heuristic"):
+        with get_client() as client:
+            response = client.post("/api/resume/analyze", json=payload)
+            assert response.status_code == 200
+            body = response.json()
+            assert body["job_description_source"] == "provided_text"
+            assert body["score"] >= 50
+            assert "python" in [skill.lower() for skill in body["matched_skills"]]
+
+
+def test_resume_analysis_with_job_url_uses_scraper():
+    payload = {
+        "resume_text": "Python FastAPI SQL Docker machine learning REST APIs.",
+        "job_url": "https://example.com/job/1",
+    }
+    with patch("app.services.analyzer.settings.llm_provider", "heuristic"), patch(
+        "app.services.analyzer.scrape_job_description",
+        return_value="Need Python FastAPI SQL Docker APIs and AWS in production systems.",
+    ):
+        with get_client() as client:
+            response = client.post("/api/resume/analyze", json=payload)
+            assert response.status_code == 200
+            body = response.json()
+            assert body["job_description_source"] == "scraped_url"
+            assert body["scraped_url"] == payload["job_url"]
+
+
+def test_resume_analysis_requires_text_or_url():
+    payload = {"resume_text": "Python FastAPI SQL Docker machine learning REST APIs."}
     with get_client() as client:
         response = client.post("/api/resume/analyze", json=payload)
-        assert response.status_code == 200
-        body = response.json()
-        assert body["job_description_source"] == "provided_text"
-        assert body["score"] >= 50
-        assert "python" in [skill.lower() for skill in body["matched_skills"]]
+        assert response.status_code == 400
+
+
+def test_resume_file_analysis_with_text_file():
+    files = {
+        "resume_file": ("resume.txt", b"Python FastAPI SQL Docker machine learning REST APIs and backend systems.", "text/plain"),
+    }
+    data = {
+        "job_description_text": "Looking for a Python backend engineer with FastAPI, SQL, Docker, APIs, and AWS experience."
+    }
+    with patch("app.services.analyzer.settings.llm_provider", "heuristic"):
+        with get_client() as client:
+            response = client.post("/api/resume/analyze/file", files=files, data=data)
+            assert response.status_code == 200
+            body = response.json()
+            assert body["job_description_source"] == "provided_text"
+            assert body["score"] >= 50
+
+
+def test_resume_file_analysis_requires_jd_text_or_url():
+    files = {
+        "resume_file": ("resume.txt", b"Python FastAPI SQL Docker machine learning REST APIs and backend systems.", "text/plain"),
+    }
+    with get_client() as client:
+        response = client.post("/api/resume/analyze/file", files=files)
+        assert response.status_code == 400
 
 
 def test_autofill_preview_and_dashboard_flow():
@@ -92,6 +154,26 @@ def test_autofill_preview_and_dashboard_flow():
         assert list_response.json()[0]["status"] == "submitted"
 
 
+def test_applications_require_existing_user():
+    with get_client() as client:
+        response = client.post(
+            "/api/applications",
+            json={
+                "user_id": 999999,
+                "company": "PMA",
+                "role": "Backend Engineer",
+                "status": "submitted",
+            },
+        )
+        assert response.status_code == 404
+
+
+def test_list_applications_requires_existing_user():
+    with get_client() as client:
+        response = client.get("/api/users/999999/applications")
+        assert response.status_code == 404
+
+
 def test_generate_answer_with_text():
     payload = {
         "question": "Why are you a good fit for this role?",
@@ -104,10 +186,51 @@ def test_generate_answer_with_text():
         },
         "job_description_text": "Need a backend engineer who can build AI-powered APIs and integrate data workflows.",
     }
+    with patch("app.services.answer_generator.settings.llm_provider", "heuristic"):
+        with get_client() as client:
+            response = client.post("/api/generate/answer", json=payload)
+            assert response.status_code == 200
+            assert "Python" in response.json()["answer"]
+
+
+def test_generate_answer_with_job_url_uses_scraper():
+    payload = {
+        "question": "Why are you a good fit for this role?",
+        "user_profile": {
+            "name": "Vincent Test",
+            "email": "vincent@example.com",
+            "work_history": ["building backend APIs and AI integrations"],
+            "education": ["BSc Software Engineering"],
+            "skills": ["Python", "FastAPI", "LLM", "SQL"],
+        },
+        "job_url": "https://example.com/job/2",
+    }
+    with patch("app.services.answer_generator.settings.llm_provider", "heuristic"), patch(
+        "app.services.answer_generator.scrape_job_description",
+        return_value="Need a backend engineer who can build AI-powered APIs and integrate data workflows.",
+    ):
+        with get_client() as client:
+            response = client.post("/api/generate/answer", json=payload)
+            assert response.status_code == 200
+            body = response.json()
+            assert body["job_description_source"] == "scraped_url"
+            assert body["scraped_url"] == payload["job_url"]
+
+
+def test_generate_answer_requires_text_or_url():
+    payload = {
+        "question": "Why are you a good fit for this role?",
+        "user_profile": {
+            "name": "Vincent Test",
+            "email": "vincent@example.com",
+            "work_history": ["building backend APIs and AI integrations"],
+            "education": ["BSc Software Engineering"],
+            "skills": ["Python", "FastAPI", "LLM", "SQL"],
+        },
+    }
     with get_client() as client:
         response = client.post("/api/generate/answer", json=payload)
-        assert response.status_code == 200
-        assert "Python" in response.json()["answer"]
+        assert response.status_code == 400
 
 
 def test_resume_parser_extracts_structure():
@@ -116,6 +239,14 @@ def test_resume_parser_extracts_structure():
     )
     assert "python" in parsed["skills"]
     assert parsed["education"]
+
+
+def test_resume_file_parser_for_markdown():
+    text = extract_resume_text(
+        "resume.md",
+        b"# Resume\nBuilt backend APIs with Python and FastAPI.\nWorked with SQL and Docker.\n",
+    )
+    assert "Python" in text
 
 
 def test_scraper_clean_text_removes_noise():
@@ -198,7 +329,7 @@ def test_indeed_security_check_returns_manual_fallback_guidance():
 
 def test_api_key_protection_when_enabled():
     with patch("app.main.settings.app_api_key", "secret-key"):
-        with get_client() as client:
+        with TestClient(app) as client:
             denied = client.post("/api/users", json={"name": "A", "email": "a@b.c", "work_history": [], "education": [], "skills": []})
             assert denied.status_code == 401
             allowed = client.post(
@@ -207,3 +338,99 @@ def test_api_key_protection_when_enabled():
                 json={"name": "A", "email": "a@b.c", "work_history": [], "education": [], "skills": []},
             )
             assert allowed.status_code == 201
+
+
+def test_model_json_parser_handles_markdown_code_fence():
+    content = """
+    Here is your result:
+    ```json
+    {
+      "score": 88,
+      "matched_skills": ["Python", "FastAPI"],
+      "missing_skills": ["AWS"],
+      "suggestions": ["Add cloud deployment experience."]
+    }
+    ```
+    """
+    parsed = analyzer._parse_model_json(content)
+    assert parsed["score"] == 88
+    assert parsed["missing_skills"] == ["AWS"]
+
+
+def test_model_output_normalizer_accepts_nested_structure():
+    parsed = analyzer._normalize_model_output(
+        {
+            "analysis": {
+                "score": "87",
+                "matched_skills": ["Python", "FastAPI"],
+                "missing_skills": ["AWS"],
+                "suggestions": ["Add one AWS deployment bullet."],
+            }
+        }
+    )
+    assert parsed["score"] == 87
+    assert parsed["matched_skills"] == ["Python", "FastAPI"]
+
+
+def test_model_output_normalizer_rejects_invalid_schema():
+    try:
+        analyzer._normalize_model_output(
+            {
+                "score": "90",
+                "matched_skills": "Python",
+                "missing_skills": ["AWS"],
+                "suggestions": ["Add cloud experience."],
+            }
+        )
+        assert False, "Expected ModelOutputParseError"
+    except analyzer.ModelOutputParseError:
+        assert True
+
+
+def test_resume_analysis_falls_back_to_heuristic_when_model_json_is_bad():
+    with patch("app.services.analyzer.settings.llm_provider", "openai"), patch(
+        "app.services.analyzer.settings.openai_api_key", "test-key"
+    ), patch(
+        "app.services.analyzer._call_openai_compatible", side_effect=analyzer.ModelOutputParseError("bad output")
+    ):
+        result = analyzer.analyze_resume_and_jd(
+            resume_text="Python FastAPI SQL Docker APIs.",
+            job_description_text="Need Python FastAPI SQL Docker AWS backend engineer.",
+        )
+        assert result.score >= 50
+        assert "aws" in [skill.lower() for skill in result.missing_skills]
+
+
+def test_resume_analysis_falls_back_to_heuristic_when_model_http_fails():
+    with patch("app.services.analyzer.settings.llm_provider", "openai"), patch(
+        "app.services.analyzer.settings.openai_api_key", "test-key"
+    ), patch(
+        "app.services.analyzer._call_openai_compatible", side_effect=RuntimeError("provider down")
+    ):
+        result = analyzer.analyze_resume_and_jd(
+            resume_text="Python FastAPI SQL Docker APIs.",
+            job_description_text="Need Python FastAPI SQL Docker AWS backend engineer.",
+        )
+        assert result.score >= 50
+        assert "aws" in [skill.lower() for skill in result.missing_skills]
+
+
+def test_generate_answer_falls_back_when_model_fails():
+    payload = {
+        "question": "Why are you a good fit for this role?",
+        "user_profile": {
+            "name": "Vincent Test",
+            "email": "vincent@example.com",
+            "work_history": ["building backend APIs and AI integrations"],
+            "education": ["BSc Software Engineering"],
+            "skills": ["Python", "FastAPI", "LLM", "SQL"],
+        },
+        "job_description_text": "Need a backend engineer who can build AI-powered APIs and integrate data workflows.",
+    }
+    with patch("app.services.answer_generator.settings.llm_provider", "openai"), patch(
+        "app.services.answer_generator.settings.openai_api_key", "test-key"
+    ), patch("app.services.answer_generator._call_openai_compatible", side_effect=RuntimeError("provider down")):
+        with get_client() as client:
+            response = client.post("/api/generate/answer", json=payload)
+            assert response.status_code == 200
+            assert "Python" in response.json()["answer"]

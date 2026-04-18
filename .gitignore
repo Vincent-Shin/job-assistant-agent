@@ -5,6 +5,7 @@ __pycache__/
 .env
 instance/
 logs/
+*.log
 *.txt
 *.md
 !Job Assistant Agent(s)- Weeks 1-3 Project_ AI Engineering.pdf

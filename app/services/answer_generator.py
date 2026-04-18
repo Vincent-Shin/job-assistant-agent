@@ -40,7 +40,14 @@ def _call_openai_compatible(prompt: str) -> str:
     with httpx.Client(timeout=settings.request_timeout_seconds) as client:
         response = client.post(f"{settings.openai_base_url}/chat/completions", headers=headers, json=payload)
         response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"]
+    payload_json = response.json()
+    choices = payload_json.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ValueError("Model response did not include choices.")
+    content = choices[0].get("message", {}).get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Model response content is missing or invalid.")
+    return content
 
 
 def generate_tailored_answer(question: str, user_profile: UserProfileCreate, job_description_text: str | None = None, job_url: str | None = None) -> GenerateAnswerResponse:
@@ -56,7 +63,11 @@ def generate_tailored_answer(question: str, user_profile: UserProfileCreate, job
     logger.info("generating_answer source=%s", source)
     if settings.llm_provider == "openai" and settings.openai_api_key:
         prompt = build_tailored_answer_prompt(question, user_profile.model_dump_json(), job_description_text)
-        answer = _call_openai_compatible(prompt)
+        try:
+            answer = _call_openai_compatible(prompt)
+        except Exception as exc:
+            logger.warning("answer_model_call_failed_falling_back_to_heuristic error=%s", str(exc))
+            answer = _heuristic_answer(question, user_profile, job_description_text)
     else:
         answer = _heuristic_answer(question, user_profile, job_description_text)
     return GenerateAnswerResponse(answer=answer, job_description_source=source, scraped_url=scraped_url)

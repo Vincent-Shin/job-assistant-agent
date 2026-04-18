@@ -21,6 +21,11 @@
 }
 ```
 
+## Resume Analysis by File Request (multipart/form-data)
+- `resume_file`: binary file (`.txt`, `.md`, `.pdf`, `.docx`)
+- `job_description_text`: optional string
+- `job_url`: optional string URL
+
 ## Resume Analysis Response
 ```json
 {
@@ -63,4 +68,3 @@
   "notes": "Submitted with tailored resume"
 }
 ```
-

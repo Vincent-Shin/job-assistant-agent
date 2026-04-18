@@ -1,0 +1,125 @@
+{
+  "generated_at_utc": "2026-04-18T03:54:03.316550+00:00",
+  "results": [
+    {
+      "provider": "heuristic",
+      "repeats_per_case": 3,
+      "total_attempts": 15,
+      "success_attempts": 15,
+      "success_rate": 1.0,
+      "avg_latency_ms": 0.02,
+      "score_mae": 12.6,
+      "matched_skill_precision": 0.95,
+      "matched_skill_recall": 0.7,
+      "matched_skill_consistency_jaccard": 1.0,
+      "cases": [
+        {
+          "case_id": "backend_python_1",
+          "attempt_scores": [
+            100,
+            100,
+            100
+          ],
+          "score_mean": 100.0,
+          "score_stddev": 0.0,
+          "error": null
+        },
+        {
+          "case_id": "data_ml_1",
+          "attempt_scores": [
+            60,
+            60,
+            60
+          ],
+          "score_mean": 60.0,
+          "score_stddev": 0.0,
+          "error": null
+        },
+        {
+          "case_id": "fullstack_1",
+          "attempt_scores": [
+            80,
+            80,
+            80
+          ],
+          "score_mean": 80.0,
+          "score_stddev": 0.0,
+          "error": null
+        },
+        {
+          "case_id": "analytics_1",
+          "attempt_scores": [
+            50,
+            50,
+            50
+          ],
+          "score_mean": 50.0,
+          "score_stddev": 0.0,
+          "error": null
+        },
+        {
+          "case_id": "cloud_backend_1",
+          "attempt_scores": [
+            50,
+            50,
+            50
+          ],
+          "score_mean": 50.0,
+          "score_stddev": 0.0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "repeats_per_case": 3,
+      "total_attempts": 15,
+      "success_attempts": 10,
+      "success_rate": 0.6667,
+      "avg_latency_ms": 10746.84,
+      "score_mae": 13.0,
+      "matched_skill_precision": 1.0,
+      "matched_skill_recall": 1.0,
+      "matched_skill_consistency_jaccard": 1.0,
+      "cases": [
+        {
+          "case_id": "backend_python_1",
+          "attempt_scores": [],
+          "score_mean": null,
+          "score_stddev": 0.0,
+          "error": "Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+        },
+        {
+          "case_id": "data_ml_1",
+          "attempt_scores": [],
+          "score_mean": null,
+          "score_stddev": 0.0,
+          "error": "Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+        },
+        {
+          "case_id": "fullstack_1",
+          "attempt_scores": [
+            85
+          ],
+          "score_mean": 85.0,
+          "score_stddev": 0.0,
+          "error": "Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+        },
+        {
+          "case_id": "analytics_1",
+          "attempt_scores": [],
+          "score_mean": null,
+          "score_stddev": 0.0,
+          "error": "Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+        },
+        {
+          "case_id": "cloud_backend_1",
+          "attempt_scores": [],
+          "score_mean": null,
+          "score_stddev": 0.0,
+          "error": "Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+        }
+      ]
+    }
+  ]
+}

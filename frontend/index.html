@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Assistant Agent - MVP Frontend</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <h1>Job Assistant Agent - MVP Frontend</h1>
+      <p>Simple UI to test Backend + Data Scientist flows end-to-end</p>
+    </header>
+
+    <section class="card">
+      <h2>API Config</h2>
+      <div class="grid grid-3">
+        <label>Base URL
+          <input id="baseUrl" value="http://127.0.0.1:8000" />
+        </label>
+        <label>X-API-Key (optional)
+          <input id="apiKey" placeholder="demo-key" />
+        </label>
+        <div class="actions">
+          <button id="btnHealth">Check /status</button>
+        </div>
+      </div>
+      <pre id="healthOutput" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>User Profile</h2>
+      <div class="grid grid-2">
+        <label>Name
+          <input id="name" value="Vincent Test" />
+        </label>
+        <label>Email
+          <input id="email" value="vincent@example.com" />
+        </label>
+        <label>Phone
+          <input id="phone" value="1234567890" />
+        </label>
+        <label>Location
+          <input id="location" value="Calgary" />
+        </label>
+      </div>
+      <div class="grid grid-3">
+        <label>Work History (one line per item)
+          <textarea id="workHistory">Built backend APIs with Python and FastAPI.</textarea>
+        </label>
+        <label>Education (one line per item)
+          <textarea id="education">BSc Software Engineering</textarea>
+        </label>
+        <label>Skills (comma separated)
+          <textarea id="skills">Python, FastAPI, SQL, Docker, LLM</textarea>
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btnCreateUser">POST /api/users</button>
+        <input id="getUserId" type="number" placeholder="user id" />
+        <button id="btnGetUser">GET /api/users/{id}</button>
+      </div>
+      <pre id="userOutput" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Autofill Preview</h2>
+      <div class="actions">
+        <button id="btnAutofill">POST /api/autofill/preview</button>
+      </div>
+      <pre id="autofillOutput" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Resume Analyze Agent</h2>
+      <div class="grid grid-2">
+        <label>Resume Text
+          <textarea id="resumeText">Python FastAPI SQL Docker machine learning REST APIs. Built backend services and integrated data workflows.</textarea>
+        </label>
+        <label>Job Description Text (optional if using URL)
+          <textarea id="jobDescriptionText">Looking for a Python backend engineer with FastAPI, SQL, Docker, APIs, and AWS experience.</textarea>
+        </label>
+      </div>
+      <label>Job URL (optional if using text)
+        <input id="jobUrlAnalyze" placeholder="https://example.com/job/1" />
+      </label>
+      <div class="actions">
+        <button id="btnAnalyze">POST /api/resume/analyze</button>
+      </div>
+      <pre id="analyzeOutput" class="output"></pre>
+
+      <h3>Analyze by Resume File</h3>
+      <div class="grid grid-2">
+        <label>Resume File (`.txt`, `.md`, `.pdf`, `.docx`)
+          <input id="resumeFile" type="file" />
+        </label>
+        <label>Job URL for file analysis (optional)
+          <input id="jobUrlAnalyzeFile" placeholder="https://example.com/job/3" />
+        </label>
+      </div>
+      <label>Job Description Text for file analysis (optional if URL is provided)
+        <textarea id="jobDescriptionTextFile">Looking for a Python backend engineer with FastAPI, SQL, Docker, APIs, and AWS experience.</textarea>
+      </label>
+      <div class="actions">
+        <button id="btnAnalyzeFile">POST /api/resume/analyze/file</button>
+      </div>
+      <pre id="analyzeFileOutput" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Tailored Answer Agent</h2>
+      <label>Question
+        <input id="question" value="Why are you a good fit for this role?" />
+      </label>
+      <div class="grid grid-2">
+        <label>Job Description Text (optional if using URL)
+          <textarea id="answerJobText">Need a backend engineer who can build AI-powered APIs and integrate data workflows.</textarea>
+        </label>
+        <label>Job URL (optional if using text)
+          <input id="jobUrlAnswer" placeholder="https://example.com/job/2" />
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btnGenerateAnswer">POST /api/generate/answer</button>
+      </div>
+      <pre id="answerOutput" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Applications Dashboard</h2>
+      <div class="grid grid-3">
+        <label>User ID
+          <input id="applicationUserId" type="number" placeholder="1" />
+        </label>
+        <label>Company
+          <input id="company" value="PMA" />
+        </label>
+        <label>Role
+          <input id="role" value="Backend Engineer" />
+        </label>
+      </div>
+      <div class="grid grid-3">
+        <label>Status
+          <select id="status">
+            <option value="not_submitted">not_submitted</option>
+            <option value="submitted" selected>submitted</option>
+            <option value="received_initial_response">received_initial_response</option>
+            <option value="interview_requested">interview_requested</option>
+            <option value="rejected_after_interview">rejected_after_interview</option>
+            <option value="onsite_or_video_interview_requested">onsite_or_video_interview_requested</option>
+            <option value="rejected">rejected</option>
+            <option value="offer">offer</option>
+          </select>
+        </label>
+        <label>Job URL
+          <input id="applicationJobUrl" placeholder="https://example.com/jobs/1" />
+        </label>
+        <label>Notes
+          <input id="notes" value="Submitted with tailored resume" />
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btnCreateApplication">POST /api/applications</button>
+        <input id="listApplicationsUserId" type="number" placeholder="user id" />
+        <button id="btnListApplications">GET /api/users/{id}/applications</button>
+      </div>
+      <pre id="applicationOutput" class="output"></pre>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

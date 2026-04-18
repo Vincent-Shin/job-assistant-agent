@@ -6,6 +6,7 @@ This repository contains a 3-week submission MVP for the `Job Assistant Agent(s)
 - User profile API
 - Autofill preview API
 - Resume-to-JD scoring API
+- Resume file parsing API (`txt`, `md`, `pdf`, `docx`)
 - Tailored answer generation API
 - Application status dashboard API
 - Job description scraper
@@ -57,6 +58,7 @@ If `LLM_PROVIDER=openai` and `OPENAI_API_KEY` is configured, the resume analysis
 - `GET /api/users/{user_id}`
 - `POST /api/autofill/preview`
 - `POST /api/resume/analyze`
+- `POST /api/resume/analyze/file` (multipart upload)
 - `POST /api/generate/answer`
 - `POST /api/applications`
 - `GET /api/users/{user_id}/applications`
@@ -65,6 +67,33 @@ If `LLM_PROVIDER=openai` and `OPENAI_API_KEY` is configured, the resume analysis
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
+
+## Simple Frontend (for endpoint testing)
+A lightweight frontend is included in `frontend/` to test Backend + Data Scientist flows without building a full React app.
+
+Run it locally:
+```powershell
+cd frontend
+python -m http.server 5500
+```
+
+Then open:
+- `http://127.0.0.1:5500`
+
+Make sure backend is running at `http://127.0.0.1:8000` (or change Base URL in the page).
+
+## Benchmark and Quality Tracking
+Run a repeatable benchmark for Resume Scoring quality:
+```powershell
+.\.venv\Scripts\python scripts/run_agent_benchmark.py
+```
+
+Outputs:
+- `docs/benchmark-results/*.json`
+- `docs/benchmark-results/*.md`
+
+Quality monitoring notes:
+- [Model Quality Monitoring](docs/model-quality-monitoring.md)
 
 ## Deployment
 Local container workflow is included:
