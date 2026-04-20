@@ -6,6 +6,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import db
@@ -40,6 +41,14 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 def _is_public_path(path: str) -> bool:
     return path in {"/status", "/docs", "/openapi.json", "/redoc"}
@@ -47,6 +56,8 @@ def _is_public_path(path: str) -> bool:
 
 @app.middleware("http")
 async def require_api_key(request: Request, call_next):
+    if request.method == "OPTIONS":
+        return await call_next(request)
     if settings.app_api_key and not _is_public_path(request.url.path):
         provided = request.headers.get("x-api-key")
         if provided != settings.app_api_key:
