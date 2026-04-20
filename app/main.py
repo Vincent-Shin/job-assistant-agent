@@ -54,11 +54,20 @@ def _is_public_path(path: str) -> bool:
     return path in {"/status", "/docs", "/openapi.json", "/redoc"}
 
 
+def _is_local_client(request: Request) -> bool:
+    if not request.client:
+        return False
+    return request.client.host in {"127.0.0.1", "localhost", "::1"}
+
+
 @app.middleware("http")
 async def require_api_key(request: Request, call_next):
     if request.method == "OPTIONS":
         return await call_next(request)
     if settings.app_api_key and not _is_public_path(request.url.path):
+        # Local Swagger/UI testing should not be blocked in development mode.
+        if settings.environment == "development" and _is_local_client(request):
+            return await call_next(request)
         provided = request.headers.get("x-api-key")
         if provided != settings.app_api_key:
             return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
